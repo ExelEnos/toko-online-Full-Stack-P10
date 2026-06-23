@@ -1,7 +1,8 @@
-<script setup>
+﻿<script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
-import { Link, Head, usePage } from '@inertiajs/vue3';
+import { Link, Head, usePage, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { useCartStore } from '@/stores/cartStore';
 
 const props = defineProps({
     product:    Object,
@@ -9,6 +10,18 @@ const props = defineProps({
 });
 
 const auth = computed(() => usePage().props.auth?.user);
+const cart = useCartStore();
+
+const form = useForm({ product_id: props.product.id, qty: 1 });
+
+const addToCart = () => {
+    form.post(route('cart.store'), {
+        preserveState: true,
+        onSuccess: () => {
+            cart.addItem(props.product, form.qty);
+        },
+    });
+};
 
 const rupiah = (n) => new Intl.NumberFormat('id-ID', {
     style: 'currency', currency: 'IDR', maximumFractionDigits: 0
@@ -72,10 +85,30 @@ const rupiah = (n) => new Intl.NumberFormat('id-ID', {
                         </p>
                     </div>
 
-                    <!-- Tombol Keranjang (diaktifkan di P10) -->
-                    <div v-if="auth?.role === 'buyer'"
-                        class="bg-gray-100 rounded-xl p-4 text-sm text-gray-500 text-center">
-                        Fitur Keranjang akan diaktifkan di Pertemuan 10
+                    <!-- Tombol Keranjang -->
+                    <div v-if="auth?.role === 'buyer' && product.stock > 0" class="space-y-3">
+                        <div class="flex items-center gap-3">
+                            <label class="text-sm font-medium">Jumlah:</label>
+                            <div class="flex items-center gap-2">
+                                <button @click="form.qty = Math.max(1, form.qty - 1)"
+                                    class="w-8 h-8 border rounded-lg hover:bg-gray-100">−</button>
+                                <input v-model.number="form.qty" type="number"
+                                    :min="1" :max="product.stock"
+                                    class="w-16 text-center border rounded-lg py-1" />
+                                <button @click="form.qty = Math.min(product.stock, form.qty + 1)"
+                                    class="w-8 h-8 border rounded-lg hover:bg-gray-100">+</button>
+                            </div>
+                        </div>
+
+                        <button @click="addToCart" :disabled="form.processing"
+                            class="w-full bg-violet-600 text-white py-3 rounded-xl font-bold
+                                hover:bg-violet-700 disabled:opacity-50 transition-colors">
+                            {{ form.processing ? 'Menambahkan...' : '🛒 Tambah ke Keranjang' }}
+                        </button>
+                    </div>
+                    <div v-else-if="auth?.role === 'buyer' && product.stock === 0"
+                        class="bg-red-50 border border-red-200 rounded-xl p-4 text-center">
+                        <p class="text-red-600 font-medium">Stok habis</p>
                     </div>
 
                 </div>

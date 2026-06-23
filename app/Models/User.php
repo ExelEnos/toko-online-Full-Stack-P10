@@ -34,4 +34,9 @@ class User extends Authenticatable
     public function isAdmin(): bool { return $this->role === 'admin'; }
     public function isSeller(): bool { return $this->role === 'seller'; }
     public function isBuyer(): bool { return $this->role === 'buyer'; }
+
+    public function cartItems()
+    {
+        return $this->hasMany(CartItem::class);
+    }
 }

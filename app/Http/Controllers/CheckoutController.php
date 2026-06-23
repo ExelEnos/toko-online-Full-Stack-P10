@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
@@ -12,21 +13,29 @@ use Inertia\Response;
 
 class CheckoutController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(): Response|RedirectResponse
     {
-        $sampleItems = Product::where('status', 'active')
-            ->take(2)->get()
-            ->map(fn($p) => [
-                'product_id'    => $p->id,
-                'product_name'  => $p->name,
-                'price'         => $p->price,
-                'qty'           => 1,
-                'product_image' => $p->image,
-            ]);
+        $cartItems = CartItem::where('user_id', auth()->id())
+            ->with('product')
+            ->get();
+
+        if ($cartItems->isEmpty()) {
+            return redirect()->route('cart.index')
+                ->with('error', 'Keranjang kosong. Tambahkan produk terlebih dahulu.');
+        }
 
         return Inertia::render('Checkout', [
-            'items' => $sampleItems,
-            'total' => $sampleItems->sum(fn($i) => $i['price'] * $i['qty']),
+            'items' => $cartItems->map(fn($ci) => [
+                'cart_item_id'  => $ci->id,
+                'product_id'    => $ci->product_id,
+                'product_name'  => $ci->product->name,
+                'price'         => $ci->product->price,
+                'qty'           => $ci->qty,
+                'product_image' => $ci->product->image,
+            ]),
+            'total' => $cartItems->sum(
+                fn($ci) => $ci->product->price * $ci->qty
+            ),
         ]);
     }
 
@@ -81,6 +90,9 @@ class CheckoutController extends Controller
                 ]);
 
                 $order->items()->createMany($orderItems);
+
+                // Kosongkan cart setelah order berhasil dibuat
+                CartItem::where('user_id', $request->user()->id)->delete();
 
                 return $order;
             });
